@@ -8,7 +8,7 @@ por rango y combinado sobre DataFrames de pandas.
 import csv
 import logging
 from typing import List, Dict, Any, Optional, Tuple
-
+import sqlite3
 import pandas as pd
 import chardet
 
@@ -133,3 +133,23 @@ def reporte_calidad(dataframe: pd.DataFrame) -> pd.DataFrame:
     duplicados = dataframe.duplicated().sum()
     logger.info("Reporte de calidad generado. Filas duplicadas totales: %d", duplicados)
     return reporte
+
+def exportar_sqlite(dataframe: pd.DataFrame, ruta_db: str, nombre_tabla: str = "datos_filtrados") -> None:
+    """
+    Exporta un DataFrame a una base de datos SQLite.
+    Si la tabla ya existe, la reemplaza (if_exists='replace').
+    """
+    if dataframe is None or dataframe.empty:
+        raise ValueError("No hay datos para exportar.")
+
+    try:
+        conexion = sqlite3.connect(ruta_db)
+        dataframe.to_sql(nombre_tabla, conexion, if_exists="replace", index=False)
+        conexion.close()
+        logger.info(
+            "Datos exportados a SQLite: '%s' -> tabla '%s' (%d filas)",
+            ruta_db, nombre_tabla, len(dataframe),
+        )
+    except sqlite3.Error as e:
+        logger.error("Error al exportar a SQLite: %s", e)
+        raise ValueError(f"No se pudo exportar a SQLite: {e}")

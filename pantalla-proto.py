@@ -7,6 +7,7 @@ con ttk.Style y columnas del Treeview responsivas al tamaño de ventana.
 import logging
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
+from tkinter import simpledialog
 
 import pandas as pd
 from PIL import Image, ImageTk, ImageSequence
@@ -50,7 +51,7 @@ class VentanaPrincipal(tk.Tk):
         self.crear_widgets()
 
     # ------------------------------------------------------------------ #
-    # Estilo y estética
+    # Configuracion de Estilos
     # ------------------------------------------------------------------ #
     def configurar_estilo(self):
         style = ttk.Style(self)
@@ -116,6 +117,8 @@ class VentanaPrincipal(tk.Tk):
             ("Filtrado Exacto", self.abrir_filtrado_exacto),
             ("Filtrado por Rango", self.abrir_filtrado_rango),
             ("Guardar CSV", self.guardar_csv),
+            ("Exportar a SQLite", self.exportar_sqlite),
+            ("Mostrar Reporte de Calidad", self.mostrar_reporte_calidad),
             ("Resetear", self.resetear_aplicacion),
         ]
         for texto, comando in botones:
@@ -344,7 +347,105 @@ class VentanaPrincipal(tk.Tk):
         except OSError as e:
             logger.error("Error de E/S al guardar el CSV: %s", e)
             messagebox.showerror("Error", f"No se pudo guardar el archivo:\n{e}")
+        
+    def exportar_sqlite(self):
+        """Exporta el DataFrame actual a una base de datos SQLite."""
+        if self.df is None or self.df.empty:
+            messagebox.showwarning("Advertencia", "No hay datos para exportar.")
+            return
 
+        ruta = filedialog.asksaveasfilename(
+            defaultextension=".db",
+            filetypes=[("Base de datos SQLite", "*.db")],
+        )
+        if not ruta:
+            return
+
+        nombre_tabla = tk.simpledialog.askstring(
+            "Nombre de tabla",
+            "Nombre de la tabla en la base de datos:",
+            initialvalue="datos_filtrados",
+        )
+        if not nombre_tabla:
+            return
+
+        try:
+            funcionesproto.exportar_sqlite(self.df, ruta, nombre_tabla)
+            messagebox.showinfo("Éxito", f"Datos exportados a '{ruta}' en la tabla '{nombre_tabla}'.")
+        except ValueError as e:
+            messagebox.showerror("Error", str(e))
+            logger.error("Error al exportar a SQLite: %s", e)
+
+    def mostrar_reporte_calidad(self):
+        """Muestra el reporte de calidad de datos en una ventana emergente."""
+        if self.df is None or self.df.empty:
+            messagebox.showwarning("Advertencia", "Primero debes abrir un archivo CSV.")
+            return
+
+        # Generar reporte
+        reporte = funcionesproto.reporte_calidad(self.df)
+        
+        # Crear ventana emergente
+        ventana = tk.Toplevel(self)
+        ventana.title("Reporte de calidad de datos")
+        ventana.geometry("600x400")
+        ventana.configure(bg="#edf2f7")
+        
+        # Título
+        ttk.Label(
+            ventana,
+            text=f"Resumen de calidad: {len(self.df)} filas, {len(self.df.columns)} columnas",
+            font=("Segoe UI", 11, "bold"),
+            background="#edf2f7",
+        ).pack(pady=(15, 10))
+        
+        # Contenedor para la tabla
+        frame_tabla = ttk.Frame(ventana)
+        frame_tabla.pack(fill="both", expand=True, padx=15, pady=10)
+        
+        # Treeview con scrollbars
+        tree = ttk.Treeview(frame_tabla, show="headings")
+        tree["columns"] = list(reporte.columns)
+        
+        # Configurar columnas
+        for col in reporte.columns:
+            tree.heading(col, text=col)
+            if col == "columna":
+                tree.column(col, width=150, anchor="w")
+            elif col == "tipo":
+                tree.column(col, width=120, anchor="w")
+            elif col == "nulos":
+                tree.column(col, width=80, anchor="e")
+            elif col == "porcentaje_nulos":
+                tree.column(col, width=120, anchor="e")
+        
+        # Insertar filas
+        for _, row in reporte.iterrows():
+            tree.insert("", "end", values=list(row))
+        
+        # Scrollbars
+        scrollbar_y = ttk.Scrollbar(frame_tabla, orient="vertical", command=tree.yview)
+        scrollbar_y.pack(side="right", fill="y")
+        tree.configure(yscrollcommand=scrollbar_y.set)
+        
+        tree.pack(side="left", fill="both", expand=True)
+        
+        # Footer con duplicados
+        duplicados = self.df.duplicated().sum()
+        ttk.Label(
+            ventana,
+            text=f"Filas duplicadas exactas: {duplicados}",
+            font=("Segoe UI", 9),
+            background="#edf2f7",
+            foreground="#718096",
+        ).pack(pady=(0, 15))
+        
+        # Botón cerrar
+        ttk.Button(
+            ventana,
+            text="Cerrar",
+            command=ventana.destroy,
+        ).pack(pady=10)
     def resetear_aplicacion(self):
         self.df = None
         self.column_ratios = {}
@@ -354,7 +455,7 @@ class VentanaPrincipal(tk.Tk):
         logger.info("Aplicación reiniciada por el usuario.")
         messagebox.showinfo("Reinicio", "Aplicación reiniciada.")
 
-
+    
 if __name__ == "__main__":
     app = VentanaPrincipal()
     app.mainloop()
