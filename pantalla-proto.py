@@ -12,7 +12,7 @@ class VentanaPrincipal(tk.Tk):
         self.title("CSVInsight Program")
         self.geometry("1000x600")
         self.minsize(900, 500)
-        self.configure(bg="#edf2f7")  # gris-azul muy claro
+        self.configure(bg="#edf2f7")  
 
         # Estado de la aplicación
         self.df = None
