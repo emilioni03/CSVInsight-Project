@@ -49,9 +49,8 @@ CASOS_TEXTO = ("titulo", "mayusculas", "minusculas")
 TIPOS_CONVERSION = ("numerico", "fecha", "texto")
 
 
-# --------------------------------------------------------------------------- #
-# Utilidades internas
-# --------------------------------------------------------------------------- #
+
+# Funciones de validación internas
 
 def _validar_columna(dataframe: pd.DataFrame, columna: Any) -> None:
     if columna not in dataframe.columns:
@@ -71,12 +70,10 @@ def _es_texto(serie: pd.Series) -> bool:
     return pd.api.types.is_string_dtype(serie) or pd.api.types.is_object_dtype(serie)
 
 
-# --------------------------------------------------------------------------- #
 # Lectura de CSV
-# --------------------------------------------------------------------------- #
 
 def _leer_muestra(archivo_csv: str) -> Tuple[bytes, bool]:
-    """Lee el inicio del archivo. Devuelve (bytes, fue_truncado)."""
+    """Lee el inicio del archivo."""
     try:
         with open(archivo_csv, "rb") as f:
             muestra = f.read(_BYTES_MUESTRA + 1)
@@ -330,8 +327,6 @@ def filtrar_completo(dataframe: pd.DataFrame, condiciones: List[Dict[str, Any]])
 
 
 # Limpieza
-#  #
-
 def contar_duplicados(dataframe: pd.DataFrame, subset: Optional[Sequence[str]] = None) -> int:
     """Cuenta filas duplicadas (sin contar la primera aparición)."""
     _validar_columnas(dataframe, subset)
@@ -409,7 +404,7 @@ def tratar_nulos(
                            else resultado[col].median())
             resultado[col] = resultado[col].fillna(estadistico)
 
-    else:  # rellenar_moda
+    else:  # rellenar con moda
         for col in columnas:
             moda = resultado[col].mode(dropna=True)
             if not moda.empty:
@@ -566,7 +561,7 @@ def exportar_sqlite(
     except sqlite3.Error as e:
         logger.error("Error al exportar a SQLite: %s", e)
         raise ValueError(f"No se pudo exportar a SQLite: {e}") from e
-    except ValueError as e:  # p. ej. la tabla ya existe y reemplazar=False
+    except ValueError as e:  # ej. la tabla ya existe y reemplazar=False
         logger.error("Error al exportar a SQLite: %s", e)
         raise ValueError(f"No se pudo exportar a SQLite: {e}") from e
 
