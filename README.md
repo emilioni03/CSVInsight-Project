@@ -1,28 +1,33 @@
 # CSVInsight
 
-A lightweight desktop application for exploring, filtering, and cleaning CSV files without relying on Excel or ad-hoc scripts. Built with Python and Tkinter, CSVInsight wraps the repetitive workflow of **ingest → transform → export** into a reusable GUI tool with robust multi-encoding file reading.
+A lightweight desktop application (Python + Tkinter) for exploring, filtering and cleaning CSV files without writing a new pandas script every time. It wraps the **ingest → transform → export** workflow in a reusable GUI, with the data logic separated from the interface so it can be tested and reused as a library.
 
 ## Problem it solves
 
-Exploring a large CSV, filtering rows by exact match or numeric range, and exporting the result typically requires writing a new pandas script every time. CSVInsight wraps that workflow into a reusable interface with robust file reading that handles files from different operating systems and encodings.
+Raw CSV files arrive with different encodings (Windows vs. macOS), different delimiters, duplicated rows, missing values and inconsistent text. CSVInsight reads them reliably, shows a data-quality summary, lets you filter and clean the data step by step (with undo), and exports the result to CSV or SQLite.
 
 ## Features
 
-- **Robust CSV reading**: Automatically tests 5 encodings (`utf-8`, `utf-8-sig`, `iso-8859-1`, `windows-1252`, `macroman`) and 4 delimiters (`,`, `;`, tab, `|`), with automatic detection as fallback. Solves common issues with files exported from macOS or Windows with different encodings.
-- **Exact filtering**: Filter rows where a column exactly matches a specified value.
-- **Range filtering**: Filter numeric columns within a min-max range, showing the available range before applying the filter.
-- **Responsive columns**: Table columns adjust their width proportionally to their content when resizing the window.
-- **Data quality report**: Generates a summary of data types, null counts, and null percentages per column.
-- **Export**: Save filtered results as a new CSV file.
-- **Logging**: Records every action (load, filters, save, errors) for debugging and traceability.
+- **Robust CSV reading**: detects the encoding and delimiter from a sample of the file and reads the whole file once.
+  - Encodings: `utf-8`, `utf-8-sig` (BOM), `cp1252`, `iso-8859-1`, `macroman`.
+  - Delimiters: `,` `;` tab `|` — chosen by which one gives the most consistent column count (quote-aware). Single-column files are supported.
+  - If auto-detection guesses wrong, pick the encoding manually in the **Codificación al abrir** selector and reopen the file.
+- **Filtering**: exact match (numeric-aware: `1` matches `1.0`; nulls never match) and numeric range (shows the available min–max for the selected column).
+- **Cleaning** (**Limpieza de datos…**): remove duplicates, handle nulls (drop rows / fill with a value, mean, median or mode), normalize text (trim, collapse spaces, title/upper/lower case) and convert column types (numeric, date with optional format, text). Values that cannot be converted are reported.
+- **Undo / restore**: every change can be undone (last 10 steps) and the original file can be restored.
+- **Data quality report**: type, null count and null percentage per column, plus the number of exact duplicate rows.
+- **Export**: CSV (UTF-8 with BOM so Excel shows accents correctly) and SQLite (asks before replacing an existing table; table names are validated).
+- **Large files**: the table shows a preview of the first 1,000 rows; filters, cleaning and exports always work on the full data.
+- **Logging**: every action is logged to the console and to `csvinsight.log`.
+- **Responsive columns**: table columns resize proportionally with the window.
 
 ## Tech stack
 
 - **Python 3.10+**
-- **pandas** — data manipulation and filtering
-- **Tkinter / ttk** — graphical user interface
-- **chardet** — file encoding detection
-- **pytest** — unit testing
+- **pandas** — data manipulation
+- **Tkinter / ttk** — graphical interface
+- **chardet** — last-resort encoding hint when no candidate encoding looks plausible
+- **pytest** — unit tests
 
 ## Installation
 
@@ -38,10 +43,12 @@ python3 -m pip install -r requirements.txt
 python3 pantalla-proto.py
 ```
 
-1. Click **Open CSV** and select your file.
-2. Use **Exact Filter** or **Range Filter** to narrow down the data.
-3. Click **Save CSV** to export the filtered result.
-4. Use **Reset** to clear the view and load a new file.
+1. **Abrir CSV** and select your file (leave the encoding on *Auto* unless the accents look wrong).
+2. Use **Filtrado Exacto** / **Filtrado por Rango**, or **Limpieza de datos…** to clean.
+3. **Deshacer** reverts the last change; **Restaurar original** goes back to the file as loaded.
+4. **Reporte de Calidad** shows the data-quality summary.
+5. **Guardar CSV** or **Exportar a SQLite** to save the result.
+6. **Resetear** closes the current file.
 
 ## Testing
 
@@ -49,39 +56,40 @@ python3 pantalla-proto.py
 python3 -m pytest test_funcionesproto.py -v
 ```
 
+The suite covers the data logic: reading in each supported encoding (checking the decoded *content*, not just the row count), delimiter detection, edge cases (empty file, header only, single column, missing file), filters, every cleaning function, the quality report and SQLite export. The GUI is a thin layer over these functions and is not covered by automated tests.
+
 ## Project structure
 
 ```
 CSVInsight-Project/
-├── funcionesproto.py       # Data reading, filtering, and quality logic
+├── funcionesproto.py       # Data logic: reading, filters, cleaning, report, SQLite
 ├── pantalla-proto.py       # GUI (Tkinter)
 ├── test_funcionesproto.py  # Unit tests with pytest
 ├── requirements.txt
 └── README.md
 ```
 
-## Example
+## Example (as a library)
 
 ```python
-import pandas as pd
 import funcionesproto as fp
 
-# Load CSV
-df = fp.leer_csv("sales_data.csv")
+df, info = fp.leer_csv_con_info("sales_data.csv")      # info: encoding, separator, rows...
+df = fp.eliminar_duplicados(df)
+df = fp.normalizar_texto(df, columnas=["region"], caso="titulo")
+df = fp.tratar_nulos(df, "rellenar_valor", columnas=["region"], valor="SIN_REGION")
+df, fallidos = fp.convertir_tipo(df, "amount", "numerico")
 
-# Apply exact filter
 filtered = fp.filtrar_exacto(df, "region", "North")
-
-# Apply range filter
 filtered = fp.filtrar_rango(filtered, "amount", 1000, 5000)
 
-# Generate quality report
-report = fp.reporte_calidad(filtered)
-print(report)
-
-# Export to CSV
+print(fp.reporte_calidad(filtered))
 filtered.to_csv("filtered_sales.csv", index=False)
-
-# Export to SQLite (optional)
 fp.exportar_sqlite(filtered, "output.db", "sales_filtered")
 ```
+
+## Known limitations
+
+- Encoding detection is a heuristic on a sample of the file. Single-byte encodings (`cp1252`, `iso-8859-1`, `macroman`) can only be told apart by how plausible the decoded text looks, so a file with very few accented characters can be misdetected — use the manual selector in that case.
+- The whole file is loaded into memory (pandas); extremely large files are not supported.
+- Tested with Python 3.13 and pandas 3.0.5; `requirements.txt` allows pandas ≥ 2.0 but older versions were not run.

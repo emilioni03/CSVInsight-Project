@@ -1,0 +1,5 @@
+2026-11-13 22:10:00,285 | INFO | __main__ | Intentando abrir: /Users/emilionicanor/Downloads/CSVInsightProject/DataSets Demos/metacritic_Toppc_games.csv (codificación: Auto)
+2026-11-13 22:10:00,320 | INFO | funcionesproto | CSV leído. Encoding='utf-8' separador=',' filas=6294 columnas=5
+2026-11-13 22:10:00,340 | INFO | __main__ | Mostrando 1000 de 6294 filas y 5 columnas
+2026-11-13 22:10:00,341 | INFO | __main__ | DataFrame cargado. Shape=(6294, 5) Columnas=['Name', 'Release_Date', 'Rating', 'Description', 'Score']
+2026-11-13 22:10:09,631 | INFO | funcionesproto | Reporte de calidad generado. Filas duplicadas totales: 53

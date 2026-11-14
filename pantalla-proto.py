@@ -89,7 +89,7 @@ class VentanaPrincipal(tk.Tk):
         try:
             style.theme_use("clam")
         except tk.TclError:
-            logger.warning("Tema 'clam' no disponible, usando el tema por defecto.")
+            logger.warning("Tema seleccionado no disponible, usando el tema por defecto.")
 
         style.configure(
             "Treeview",
