@@ -17,6 +17,7 @@ Raw CSV files arrive with different encodings (Windows vs. macOS), different del
 - **Undo / restore**: every change can be undone (last 10 steps) and the original file can be restored.
 - **Data quality report**: type, null count and null percentage per column, plus the number of exact duplicate rows.
 - **Export**: CSV (UTF-8 with BOM so Excel shows accents correctly) and SQLite (asks before replacing an existing table; table names are validated).
+- **Interface language**: the GUI labels are in Spanish; the code, docs and README are in English.
 - **Large files**: the table shows a preview of the first 1,000 rows; filters, cleaning and exports always work on the full data.
 - **Logging**: every action is logged to the console and to `csvinsight.log`.
 - **Responsive columns**: table columns resize proportionally with the window.
@@ -40,7 +41,7 @@ python3 -m pip install -r requirements.txt
 ## Usage
 
 ```bash
-python3 pantalla-proto.py
+python3 app.py
 ```
 
 1. **Abrir CSV** and select your file (leave the encoding on *Auto* unless the accents look wrong).
@@ -53,18 +54,25 @@ python3 pantalla-proto.py
 ## Testing
 
 ```bash
-python3 -m pytest test_funcionesproto.py -v
+python3 -m pytest test_data_processing.py -v
 ```
 
-The suite covers the data logic: reading in each supported encoding (checking the decoded *content*, not just the row count), delimiter detection, edge cases (empty file, header only, single column, missing file), filters, every cleaning function, the quality report and SQLite export. The GUI is a thin layer over these functions and is not covered by automated tests.
+The suite (58 tests) covers the data logic:
+
+- **CSV reading**: each supported encoding (UTF-8, UTF-8 with BOM, cp1252, Latin-1, MacRoman), checking the decoded *content* and not only the row count; manual encoding selection; delimiter detection (`,` `;` tab `|`, quote-aware); and edge cases (empty file, header only, single column, missing file).
+- **Filters**: exact match (numeric-aware, nulls never match), numeric range (boundaries and invalid input) and combined conditions; inputs are never modified.
+- **Cleaning**: duplicates, every null-handling strategy, text normalization and type conversion (including values that cannot be converted).
+- **Quality report** and **SQLite export** (replace vs. fail on an existing table, invalid table names, empty data).
+
+The GUI is a thin layer over these functions and is not covered by automated tests.
 
 ## Project structure
 
 ```
 CSVInsight-Project/
-├── funcionesproto.py       # Data logic: reading, filters, cleaning, report, SQLite
-├── pantalla-proto.py       # GUI (Tkinter)
-├── test_funcionesproto.py  # Unit tests with pytest
+├── data_processing.py      # Data logic: reading, filters, cleaning, report, SQLite
+├── app.py                  # GUI (Tkinter)
+├── test_data_processing.py # Unit tests with pytest
 ├── requirements.txt
 └── README.md
 ```
@@ -72,7 +80,7 @@ CSVInsight-Project/
 ## Example (as a library)
 
 ```python
-import funcionesproto as fp
+import data_processing as fp
 
 df, info = fp.leer_csv_con_info("sales_data.csv")      # info: encoding, separator, rows...
 df = fp.eliminar_duplicados(df)
@@ -91,5 +99,5 @@ fp.exportar_sqlite(filtered, "output.db", "sales_filtered")
 ## Known limitations
 
 - Encoding detection is a heuristic on a sample of the file. Single-byte encodings (`cp1252`, `iso-8859-1`, `macroman`) can only be told apart by how plausible the decoded text looks, so a file with very few accented characters can be misdetected — use the manual selector in that case.
-- The whole file is loaded into memory (pandas); extremely large files are not supported.
+- The whole file is loaded into memory (pandas); extremely large files may not be supported.
 - Tested with Python 3.13 and pandas 3.0.5; `requirements.txt` allows pandas ≥ 2.0 but older versions were not run.
