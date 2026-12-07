@@ -14,7 +14,7 @@ from tkinter import simpledialog
 
 import pandas as pd
 
-import funcionesproto
+import data_processing
 
 logger = logging.getLogger(__name__)
 
@@ -140,7 +140,7 @@ class VentanaPrincipal(tk.Tk):
             fg="#9fb3c8", font=("Segoe UI", 8), anchor="w",
         ).pack(fill="x", padx=16)
         self.combo_encoding = ttk.Combobox(
-            panel_izquierdo, values=["Auto"] + funcionesproto.ENCODINGS_SOPORTADAS,
+            panel_izquierdo, values=["Auto"] + data_processing.ENCODINGS_SOPORTADAS,
             state="readonly",
         )
         self.combo_encoding.set("Auto")
@@ -279,7 +279,7 @@ class VentanaPrincipal(tk.Tk):
         encoding = None if seleccion == "Auto" else seleccion
         try:
             logger.info("Intentando abrir: %s (codificación: %s)", ruta_archivo, seleccion)
-            df, info = funcionesproto.leer_csv_con_info(ruta_archivo, encoding=encoding)
+            df, info = data_processing.leer_csv_con_info(ruta_archivo, encoding=encoding)
         except ValueError as e:
             logger.error("Error de lectura de CSV: %s", e)
             messagebox.showerror("Error", f"No se pudo abrir el archivo:\n{e}")
@@ -358,7 +358,7 @@ class VentanaPrincipal(tk.Tk):
                 messagebox.showerror("Error", "Debes ingresar un valor.")
                 return False
             try:
-                filtrado = funcionesproto.filtrar_exacto(self.df, col, val)
+                filtrado = data_processing.filtrar_exacto(self.df, col, val)
             except ValueError as e:
                 messagebox.showerror("Error", str(e))
                 return False
@@ -388,7 +388,7 @@ class VentanaPrincipal(tk.Tk):
                 messagebox.showerror("Error", f"La columna '{col}' no contiene datos numéricos.")
                 return False
             try:
-                filtrado = funcionesproto.filtrar_rango(self.df, col, v["minimo"], v["maximo"])
+                filtrado = data_processing.filtrar_rango(self.df, col, v["minimo"], v["maximo"])
             except ValueError as e:
                 messagebox.showerror("Error", str(e))
                 return False
@@ -441,7 +441,7 @@ class VentanaPrincipal(tk.Tk):
     def limpiar_duplicados(self):
         if not self._requiere_datos():
             return
-        n = funcionesproto.contar_duplicados(self.df)
+        n = data_processing.contar_duplicados(self.df)
         if n == 0:
             messagebox.showinfo("Información", "No hay filas duplicadas exactas.")
             return
@@ -449,7 +449,7 @@ class VentanaPrincipal(tk.Tk):
                 "Eliminar duplicados",
                 f"Se eliminarán {n:,} filas duplicadas exactas (se conserva la primera). ¿Continuar?"):
             return
-        self._aplicar_cambio(funcionesproto.eliminar_duplicados(self.df),
+        self._aplicar_cambio(data_processing.eliminar_duplicados(self.df),
                              f"{n:,} duplicados eliminados")
 
     def limpiar_nulos(self):
@@ -465,7 +465,7 @@ class VentanaPrincipal(tk.Tk):
                 messagebox.showinfo("Información", "No hay valores nulos en esa selección.")
                 return False
             try:
-                nuevo = funcionesproto.tratar_nulos(
+                nuevo = data_processing.tratar_nulos(
                     self.df, estrategia, columnas=columnas, valor=v["valor"] or None)
             except ValueError as e:
                 messagebox.showerror("Error", str(e))
@@ -489,7 +489,7 @@ class VentanaPrincipal(tk.Tk):
         def aplicar(v):
             columnas = None if v["columna"] == TODAS_TEXTO else [v["columna"]]
             try:
-                nuevo = funcionesproto.normalizar_texto(
+                nuevo = data_processing.normalizar_texto(
                     self.df, columnas=columnas, caso=CASOS_TEXTO_GUI[v["caso"]])
             except ValueError as e:
                 messagebox.showerror("Error", str(e))
@@ -511,7 +511,7 @@ class VentanaPrincipal(tk.Tk):
         def aplicar(v):
             col = v["columna"]
             try:
-                nuevo, fallidos = funcionesproto.convertir_tipo(
+                nuevo, fallidos = data_processing.convertir_tipo(
                     self.df, col, TIPOS_GUI[v["tipo"]], formato=v["formato"] or None)
             except ValueError as e:
                 messagebox.showerror("Error", str(e))
@@ -572,7 +572,7 @@ class VentanaPrincipal(tk.Tk):
         if not nombre_tabla:
             return
 
-        if funcionesproto.tabla_existe(ruta, nombre_tabla):
+        if data_processing.tabla_existe(ruta, nombre_tabla):
             if not messagebox.askyesno(
                     "La tabla ya existe",
                     f"La tabla '{nombre_tabla}' ya existe en esa base de datos.\n"
@@ -580,7 +580,7 @@ class VentanaPrincipal(tk.Tk):
                 return
 
         try:
-            funcionesproto.exportar_sqlite(self.df, ruta, nombre_tabla)
+            data_processing.exportar_sqlite(self.df, ruta, nombre_tabla)
             messagebox.showinfo("Éxito", f"Datos exportados a '{ruta}' en la tabla '{nombre_tabla}'.")
         except ValueError as e:
             messagebox.showerror("Error", str(e))
@@ -592,8 +592,8 @@ class VentanaPrincipal(tk.Tk):
             messagebox.showwarning("Advertencia", "Primero debes abrir un archivo CSV.")
             return
 
-        reporte = funcionesproto.reporte_calidad(self.df)
-        duplicados = funcionesproto.contar_duplicados(self.df)
+        reporte = data_processing.reporte_calidad(self.df)
+        duplicados = data_processing.contar_duplicados(self.df)
 
         ventana = tk.Toplevel(self)
         ventana.title("Reporte de calidad de datos")

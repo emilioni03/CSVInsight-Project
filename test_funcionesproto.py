@@ -11,7 +11,7 @@ import tempfile
 import pandas as pd
 import pytest
 
-import funcionesproto as fp
+import data_processing as fp
 
 
 # --------------------------------------------------------------------------- #
